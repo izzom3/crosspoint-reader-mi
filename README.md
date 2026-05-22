@@ -1,4 +1,6 @@
-# CrossPoint Reader
+# CrossPoint Reader — Matt's Fork
+
+This is a personal fork of [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader) by Matt Izzo ([@izzom3](https://github.com/izzom3)), adding features beyond the upstream project.
 
 [![Fund contributors](https://img.shields.io/badge/%F0%9F%91%91_Fund_contributors-royalty.dev-BB953A?style=for-the-badge&labelColor=1a1a1a)](https://app.royalty.dev/crosspoint-reader/crosspoint-reader)
 
@@ -7,6 +9,20 @@ CrossPoint is open-source e-reader firmware - community-built, fully hackable, f
 **Now running on:** ESP32C3-based Xteink [X4](https://www.xteink.com/products/xteink-x4) and [X3](https://www.xteink.com/products/xteink-x3).
 
 ![CrossPoint Reader running on Xteink device](./docs/images/cover.jpg)
+## Fork Additions
+
+Features added in this fork on top of upstream CrossPoint:
+
+### Reading Stats
+Track how long you've spent reading each book and see an estimated time remaining — without requiring a real-time clock.
+
+- **Home screen cover cards** — Progress bar and a stats line (`45% · 2h 15m read · 3h 30m left`) displayed on each book card.
+- **Reader options menu** — Reading time and estimated time left appended to the existing progress line while reading.
+- **Reading Stats screen** — Accessible from the home menu. Shows total reading time across all books, a scrollable per-book list, and a detail view for each title.
+
+Time is tracked via `millis()` per-session accumulation and written to `stats.bin` in each book's cache directory on exit. No battery-draining RTC required.
+
+## Motivation
 
 ## What can CrossPoint do?
 
@@ -17,6 +33,24 @@ CrossPoint is open-source e-reader firmware - community-built, fully hackable, f
 - **Screenshots.**
 
 - **Custom fonts**: install your favorite fonts on the SD card.
+- [x] EPUB parsing and rendering (EPUB 2 and EPUB 3)
+- [x] Image support within EPUB
+- [x] Saved reading position
+- [x] Reading stats (time read per book, estimated time remaining) *(fork addition)*
+- [x] Dictionary lookup *(fork addition)*
+- [x] File explorer with file picker
+  - [x] Basic EPUB picker from root directory
+  - [x] Support nested folders
+  - [ ] EPUB picker with cover art
+- [x] Custom sleep screen
+  - [x] Cover sleep screen
+- [x] Wifi book upload
+- [x] Wifi OTA updates
+- [x] KOReader Sync integration for cross-device reading progress
+- [x] Configurable font, layout, and display options
+  - [ ] User provided fonts
+  - [ ] Full UTF support
+- [x] Screen rotation
 
 - **Tilt page turn (X3 only)**.
 
@@ -223,6 +257,14 @@ cache. This cache directory exists at `.crosspoint` on the SD card. The structur
 │   └── sections/        # per-chapter layout cache
 │       ├── 0.bin
 │       ├── 1.bin
+├── epub_12471232/       # Each EPUB is cached to a subdirectory named `epub_<hash>`
+│   ├── progress.bin     # Stores reading progress (chapter, page, etc.)
+│   ├── stats.bin        # Reading stats (total seconds read, last progress %) [fork addition]
+│   ├── cover.bmp        # Book cover image (once generated)
+│   ├── book.bin         # Book metadata (title, author, spine, table of contents, etc.)
+│   └── sections/        # All chapter data is stored in the sections subdirectory
+│       ├── 0.bin        # Chapter data (screen count, all text layout info, etc.)
+│       ├── 1.bin        #     files are named by their index in the spine
 │       └── ...
 ```
 

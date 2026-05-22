@@ -16,12 +16,13 @@
 #include "CrossPointState.h"
 #include "MappedInputManager.h"
 #include "OpdsServerStore.h"
+#include "ReadingStatsStore.h"
 #include "RecentBooksStore.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 
 int HomeActivity::getMenuItemCount() const {
-  int count = 4;  // File Browser, Recents, File transfer, Settings
+  int count = 5;  // File Browser, Recents, Reading Stats, File transfer, Settings
   if (!recentBooks.empty()) {
     count += recentBooks.size();
   }
@@ -47,7 +48,12 @@ void HomeActivity::loadRecentBooks(int maxBooks) {
       continue;
     }
 
-    recentBooks.push_back(book);
+    // Load reading stats (totalSecondsRead, lastProgressPercent) from stats.bin
+    RecentBook rb = book;
+    const BookReadingStats stats = ReadingStatsStore::load(book.path);
+    rb.totalSecondsRead = stats.totalSecondsRead;
+    rb.lastProgressPercent = stats.lastProgressPercent;
+    recentBooks.push_back(rb);
   }
 }
 
@@ -111,6 +117,7 @@ void HomeActivity::loadRecentCovers(int coverHeight) {
 void HomeActivity::onEnter() {
   Activity::onEnter();
 
+  hasOpdsUrl = strlen(SETTINGS.opdsServerUrl) > 0;
   hasOpdsServers = OPDS_STORE.hasServers();
 
   const auto& metrics = UITheme::getInstance().getMetrics();
@@ -203,6 +210,30 @@ void HomeActivity::loop() {
         default:
           break;
       }
+    // Calculate dynamic indices based on which options are available
+    int idx = 0;
+    int menuSelectedIndex = selectorIndex - static_cast<int>(recentBooks.size());
+    const int fileBrowserIdx = idx++;
+    const int recentsIdx = idx++;
+    const int readingStatsIdx = idx++;
+    const int opdsLibraryIdx = hasOpdsUrl ? idx++ : -1;
+    const int fileTransferIdx = idx++;
+    const int settingsIdx = idx;
+
+    if (selectorIndex < recentBooks.size()) {
+      onSelectBook(recentBooks[selectorIndex].path);
+    } else if (menuSelectedIndex == fileBrowserIdx) {
+      onFileBrowserOpen();
+    } else if (menuSelectedIndex == recentsIdx) {
+      onRecentsOpen();
+    } else if (menuSelectedIndex == readingStatsIdx) {
+      onReadingStatsOpen();
+    } else if (menuSelectedIndex == opdsLibraryIdx) {
+      onOpdsBrowserOpen();
+    } else if (menuSelectedIndex == fileTransferIdx) {
+      onFileTransferOpen();
+    } else if (menuSelectedIndex == settingsIdx) {
+      onSettingsOpen();
     }
   }
 }
@@ -231,13 +262,14 @@ void HomeActivity::render(RenderLock&&) {
                           std::bind(&HomeActivity::storeCoverBuffer, this));
 
   // Build menu items dynamically
-  std::vector<const char*> menuItems = {tr(STR_BROWSE_FILES), tr(STR_MENU_RECENT_BOOKS), tr(STR_FILE_TRANSFER),
-                                        tr(STR_SETTINGS_TITLE)};
-  std::vector<UIIcon> menuIcons = {Folder, Recent, Transfer, Settings};
+  std::vector<const char*> menuItems = {tr(STR_BROWSE_FILES), tr(STR_MENU_RECENT_BOOKS), tr(STR_READING_STATS),
+                                        tr(STR_FILE_TRANSFER), tr(STR_SETTINGS_TITLE)};
+  std::vector<UIIcon> menuIcons = {Folder, Recent, Book, Transfer, Settings};
 
-  if (hasOpdsServers) {
-    menuItems.insert(menuItems.begin() + 2, tr(STR_OPDS_BROWSER));
-    menuIcons.insert(menuIcons.begin() + 2, Library);
+  if (hasOpdsUrl) {
+    // Insert OPDS Browser after Reading Stats
+    menuItems.insert(menuItems.begin() + 3, tr(STR_OPDS_BROWSER));
+    menuIcons.insert(menuIcons.begin() + 3, Library);
   }
 
   if (metrics.homeContinueReadingInMenu && !recentBooks.empty()) {
@@ -275,6 +307,8 @@ void HomeActivity::onSelectBook(const std::string& path) { activityManager.goToR
 void HomeActivity::onFileBrowserOpen() { activityManager.goToFileBrowser(); }
 
 void HomeActivity::onRecentsOpen() { activityManager.goToRecentBooks(); }
+
+void HomeActivity::onReadingStatsOpen() { activityManager.goToReadingStats(); }
 
 void HomeActivity::onSettingsOpen() { activityManager.goToSettings(); }
 
